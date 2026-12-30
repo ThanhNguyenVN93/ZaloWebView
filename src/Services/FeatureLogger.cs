@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace ZaloWebView.Services;
@@ -81,25 +82,69 @@ public static class FeatureLogger
                 SetHiddenAttribute(candidate);
             }
 
-            // Resolve Junction / ReparsePoint to real physical path so WebView2 never rejects mount points
-            try
-            {
-                var dirInfo = new DirectoryInfo(candidate);
-                if (dirInfo.Exists && (dirInfo.Attributes & FileAttributes.ReparsePoint) != 0)
-                {
-                    var resolved = dirInfo.ResolveLinkTarget(returnFinalTarget: true);
-                    if (resolved != null && !string.IsNullOrWhiteSpace(resolved.FullName))
-                    {
-                        candidate = resolved.FullName;
-                    }
-                }
-            }
-            catch { }
+            // Resolve Junction / ReparsePoint to real physical path using Win32 GetFinalPathNameByHandleW
+            candidate = ResolveFinalPhysicalPath(candidate);
 
             _hiddenRootDir = candidate;
             _logsRootDir = Path.Combine(_hiddenRootDir, "logs");
             Directory.CreateDirectory(_logsRootDir);
         }
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern IntPtr CreateFileW(
+        string lpFileName,
+        uint dwDesiredAccess,
+        uint dwShareMode,
+        IntPtr lpSecurityAttributes,
+        uint dwCreationDisposition,
+        uint dwFlagsAndAttributes,
+        IntPtr hTemplateFile);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern uint GetFinalPathNameByHandleW(
+        IntPtr hFile,
+        StringBuilder lpszFilePath,
+        uint cchFilePath,
+        uint dwFlags);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr hObject);
+
+    private static string ResolveFinalPhysicalPath(string path)
+    {
+        try
+        {
+            const uint fileReadEa = 0x0008;
+            const uint fileShareAll = 0x0001 | 0x0002 | 0x0004;
+            const uint openExisting = 3;
+            const uint flagBackupSemantics = 0x02000000;
+
+            IntPtr h = CreateFileW(path, fileReadEa, fileShareAll, IntPtr.Zero, openExisting, flagBackupSemantics, IntPtr.Zero);
+            if (h == IntPtr.Zero || h == new IntPtr(-1)) return path;
+            try
+            {
+                var sb = new StringBuilder(1024);
+                uint len = GetFinalPathNameByHandleW(h, sb, (uint)sb.Capacity, 0);
+                if (len > 0 && len < sb.Capacity)
+                {
+                    string resolved = sb.ToString();
+                    if (resolved.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase))
+                        resolved = @"\\" + resolved[8..];
+                    else if (resolved.StartsWith(@"\\?\", StringComparison.Ordinal))
+                        resolved = resolved[4..];
+
+                    if (Directory.Exists(resolved))
+                        return resolved;
+                }
+            }
+            finally
+            {
+                CloseHandle(h);
+            }
+        }
+        catch { }
+        return path;
     }
 
     private static void SetHiddenAttribute(string dirPath)
