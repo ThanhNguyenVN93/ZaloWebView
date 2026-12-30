@@ -1,0 +1,18 @@
+# Build outputs
+bin/
+obj/
+dist/
+releases/
+*.pdb
+*.user
+*.suo
+.vs/
+
+# Runtime & user data
+.zalowebview/
+data-root.path
+
+# Secrets & certificates
+*.pfx
+*.snk
+.env
