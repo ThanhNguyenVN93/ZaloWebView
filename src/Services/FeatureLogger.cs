@@ -41,7 +41,12 @@ public static class FeatureLogger
             if (_hiddenRootDir != null && _logsRootDir != null) return;
 
             string baseDir = AppContext.BaseDirectory;
-            string pointerFile = Path.Combine(baseDir, "data-root.path");
+            string localAppRoot = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "ZaloWebView");
+            string pointerFile = File.Exists(Path.Combine(baseDir, "data-root.path"))
+                ? Path.Combine(baseDir, "data-root.path")
+                : Path.Combine(localAppRoot, "data-root.path");
             string candidate = Path.Combine(baseDir, ".zalowebview");
 
             if (File.Exists(pointerFile))
