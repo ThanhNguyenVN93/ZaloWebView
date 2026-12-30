@@ -1,5 +1,7 @@
 #define MyAppName "ZaloWebView"
-#define MyAppVersion "1.0.0"
+#ifndef MyAppVersion
+  #define MyAppVersion "1.0.0"
+#endif
 #define MyAppPublisher "ThanhNguyenVN93"
 #define MyAppExeName "ZaloWebView.exe"
 
