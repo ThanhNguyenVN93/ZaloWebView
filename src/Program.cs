@@ -188,24 +188,18 @@ internal static class Program
                 "ZaloWebView",
                 "data-root.path");
 
+            // Always persist direct physical path in pointer file so WebView2 never hits a mount point
+            try
+            {
+                File.WriteAllText(pointerFile, target, Encoding.UTF8);
+            }
+            catch
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(localPointer)!);
+                File.WriteAllText(localPointer, target, Encoding.UTF8);
+            }
+
             bool junctionCreated = TryCreateJunction(source, target);
-            if (!junctionCreated)
-            {
-                try
-                {
-                    File.WriteAllText(pointerFile, target, Encoding.UTF8);
-                }
-                catch
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(localPointer)!);
-                    File.WriteAllText(localPointer, target, Encoding.UTF8);
-                }
-            }
-            else
-            {
-                try { if (File.Exists(pointerFile)) File.Delete(pointerFile); } catch { }
-                try { if (File.Exists(localPointer)) File.Delete(localPointer); } catch { }
-            }
 
             FeatureLogger.Info("app", "Migrated data directory successfully.",
                 $"Source={source}\nTarget={target}\nMethod={(junctionCreated ? "Junction(mklink /J)" : "PointerFile")}");
