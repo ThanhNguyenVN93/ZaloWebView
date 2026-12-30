@@ -150,7 +150,27 @@ internal static class Program
                 catch { }
             }
 
-            Thread.Sleep(700);
+            // Ensure all other ZaloWebView instances (e.g., secondary profiles) are closed so WebView2 releases file locks
+            int selfPid = Environment.ProcessId;
+            foreach (var proc in Process.GetProcessesByName("ZaloWebView"))
+            {
+                try
+                {
+                    if (proc.Id != selfPid)
+                    {
+                        proc.CloseMainWindow();
+                        if (!proc.WaitForExit(3000))
+                        {
+                            proc.Kill(entireProcessTree: true);
+                            proc.WaitForExit(3000);
+                        }
+                    }
+                }
+                catch { }
+                finally { proc.Dispose(); }
+            }
+
+            Thread.Sleep(1000);
 
             if (Directory.Exists(source))
             {
@@ -163,14 +183,28 @@ internal static class Program
             }
 
             string pointerFile = Path.Combine(AppContext.BaseDirectory, "data-root.path");
+            string localPointer = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "ZaloWebView",
+                "data-root.path");
+
             bool junctionCreated = TryCreateJunction(source, target);
             if (!junctionCreated)
             {
-                File.WriteAllText(pointerFile, target, Encoding.UTF8);
+                try
+                {
+                    File.WriteAllText(pointerFile, target, Encoding.UTF8);
+                }
+                catch
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(localPointer)!);
+                    File.WriteAllText(localPointer, target, Encoding.UTF8);
+                }
             }
-            else if (File.Exists(pointerFile))
+            else
             {
-                try { File.Delete(pointerFile); } catch { }
+                try { if (File.Exists(pointerFile)) File.Delete(pointerFile); } catch { }
+                try { if (File.Exists(localPointer)) File.Delete(localPointer); } catch { }
             }
 
             FeatureLogger.Info("app", "Migrated data directory successfully.",
@@ -290,7 +324,27 @@ internal static class Program
                 catch { }
             }
 
-            Thread.Sleep(700);
+            // Ensure all other ZaloWebView instances (e.g., secondary profiles) are closed so WebView2 releases file locks
+            int selfPid = Environment.ProcessId;
+            foreach (var proc in Process.GetProcessesByName("ZaloWebView"))
+            {
+                try
+                {
+                    if (proc.Id != selfPid)
+                    {
+                        proc.CloseMainWindow();
+                        if (!proc.WaitForExit(3000))
+                        {
+                            proc.Kill(entireProcessTree: true);
+                            proc.WaitForExit(3000);
+                        }
+                    }
+                }
+                catch { }
+                finally { proc.Dispose(); }
+            }
+
+            Thread.Sleep(1000);
 
             if (!File.Exists(zipPath))
             {
