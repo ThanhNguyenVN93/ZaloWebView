@@ -81,6 +81,21 @@ public static class FeatureLogger
                 SetHiddenAttribute(candidate);
             }
 
+            // Resolve Junction / ReparsePoint to real physical path so WebView2 never rejects mount points
+            try
+            {
+                var dirInfo = new DirectoryInfo(candidate);
+                if (dirInfo.Exists && (dirInfo.Attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    var resolved = dirInfo.ResolveLinkTarget(returnFinalTarget: true);
+                    if (resolved != null && !string.IsNullOrWhiteSpace(resolved.FullName))
+                    {
+                        candidate = resolved.FullName;
+                    }
+                }
+            }
+            catch { }
+
             _hiddenRootDir = candidate;
             _logsRootDir = Path.Combine(_hiddenRootDir, "logs");
             Directory.CreateDirectory(_logsRootDir);
